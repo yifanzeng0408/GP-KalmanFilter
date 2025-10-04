@@ -1,4 +1,6 @@
 import numpy as np
+import os
+import scipy
 from scipy.linalg import expm, inv
 from MOE_LOG_GP_bounds import MOE_LOG_GP_bounds
 
@@ -76,11 +78,31 @@ class GP_AEKF_bounds:
         self.loggp = []
         for i in range(self.nom_model.dofs):
             gp_model = MOE_LOG_GP_bounds()
-            # 超参数从文件加载 (你需要写 I/O)
-            # 这里只是占位
-            gp_model.sigL = min(10**6, 1.0)
-            gp_model.sigF = 1.0
-            gp_model.sigN = 0.1
+            # 构建文件名
+            paramfile = f'hyperparam_dim_{i+1}.mat'
+            
+            # 检查文件是否存在
+            if not os.path.exists(paramfile):
+                print(f"Warning: Parameter file {paramfile} not found, using default values")
+                # 使用默认值 - 创建 6x1 的数组
+                ls = np.array([[1.0], [1.0], [1.0], [1.0], [1.0], [1.0]])
+                sf = 1.0
+                sn = 0.1
+            else:
+                # 加载.mat文件
+                mat_data = scipy.io.loadmat(paramfile)
+                
+                # 提取参数
+                ls = mat_data['ls']  # 保持为 (6, 1) 的数组
+                sf = mat_data['sf'].item() if 'sf' in mat_data else 1.0
+                sn = mat_data['sn'].item() if 'sn' in mat_data else 0.1
+            
+            # 设置GP超参数 - 对ls的每个元素取最小值
+            # MATLAB: min(10^6, ls) 会对矩阵的每个元素操作
+            ls_limited = np.minimum(10**6, ls)
+            gp_model.sigL = ls_limited
+            gp_model.sigF = sf
+            gp_model.sigN = sn
             gp_model.pts = 100
             gp_model.loadHyp = False
             gp_model.wo = 100
